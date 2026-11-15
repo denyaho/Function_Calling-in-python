@@ -72,12 +72,21 @@
  Pydanticを用いてfunction_definitionの構造に問題がないかを処理
 3. FunctionCallingServiceで処理を開始
 4. プロンプトを読み込む。
-5. LLMクラスを利用してencode, tokenizationを実施。
-6. Constrained Decodingを用いて出力を関数、引数の形に制限、JSONFormatで出力
-7. OutputValidatorで出力形式が求めるものかどうかを確認
-8. Outputにて出力
+5. 関数ごとのJSON Grammar、Regex、FSMを構築	JSONGrammar / FSMCompiler
+6. FSMとVocabularyからState-Token Indexを構築	StateTokenIndex
+7. LLMで関数を選択し、該当する制約のもと引数を生成	FunctionCallingService / ConstrainedDecoder
+8. OutputValidatorで出力形式が求めるものかどうかを確認
+9. Outputにて出力
 
-6. において、logitsで不必要なものを-intfにして繰り返し出力させる
+7. において、logitsで不必要なものを-intfにして繰り返し出力させる
+
+
+手順	処理	担当
+1	関数定義とプロンプトを取得・検証	InputLoader
+2	関数ごとのJSON Grammar、Regex、FSMを構築	JSONGrammar / FSMCompiler
+3	FSMとVocabularyからState-Token Indexを構築	StateTokenIndex
+4	LLMで関数を選択し、該当する制約のもと引数を生成	FunctionCallingService / ConstrainedDecoder
+5	JSONを検証し、ファイルに出力	OutputValidator / OutputWriter
 
 ##　詳細設計
 クラス:FunctionCalling
@@ -98,8 +107,14 @@ build_index -> BFDの形式で、現在の状態stateと次に移動できる候
 ## 決めたことと理由
 
  - JSONの構造制約と、数値・文字列などの型の制約は分離しない
- - 関数の
+2 関数定義ファイルから各関数の引数名・引数型を取得し、それぞれの出力文法（JSONGrammar）を構築する。
+JSONGrammarをFSMへ変換し、State-Token Indexを生成する。これらは実行中に再利用する。
+prompt、name、parametersなどの出力構造はコード側で管理する。
+関数選択と引数値の生成はLLMが担当し、ConstrainedDecoderによって生成可能なトークンを制限する。
+最終的なJSONは、元のプロンプト、選択された関数名、生成された引数値を組み合わせて作成する。
+この設計により、構造が決定している部分の生成負荷を抑え、文法構築の重複を避ける。
 
 
 ## 未決定、疑問
+
 
