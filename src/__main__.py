@@ -3,9 +3,10 @@ import argparse
 from pathlib import Path
 import sys
 from llm_sdk import Small_LLM_Model
-from src.LLMClient import LLMClient 
-from src.FunctionCalling import FunctionCallingService
-from src.ConstrainedDecoding import ConstrainedDecoding
+#from src.LLMClient import LLMClient 
+# from src.FunctionCalling import FunctionCallingService
+# from src.ConstrainedDecoding import ConstrainedDecoding
+from src.BuildJsonGrammer import JSONtoRegex
 
 INPUT_DIR = "data/input"
 OUTPUT_DIR = "data/output"
@@ -37,12 +38,15 @@ def main():
     function_definitions = load_function_definitions(functions_path)
     prompts = load_prompts(prompt_path)
 
-    model = Small_LLM_Model()
-    llm = LLMClient(model)
-    decoder = ConstrainedDecoding(llm, function_definitions)
-    service = FunctionCallingService(function_definitions, decoder)
-    for prompt in prompts:
-        service.call(prompt)
+    Builder = JSONtoRegex()
+    print(Builder.build(function_definitions[0]))
+
+    # model = Small_LLM_Model()
+    # llm = LLMClient(model)
+    # decoder = ConstrainedDecoding(llm, function_definitions)
+    # service = FunctionCallingService(function_definitions, decoder)
+    # for prompt in prompts:
+    #     service.call(prompt)
 
 
 
