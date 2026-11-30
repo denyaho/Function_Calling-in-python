@@ -70,26 +70,26 @@
 
 ## 処理シーケンス
 
+[起動時に一回だけ]
 1. CLI/main.py(argsを入力)
  初期化、入力処理(function_definitionなどのファイルを読み込む)
 2. Loader(ファイルパスを入力として受け取る)
  Pydanticを用いてfunction_definitionの構造に問題がないかを処理
-3. FunctionCallingServiceで処理を開始
-4. プロンプトを読み込む。
-5. 関数ごとのJSON Grammar、Regex、FSMを構築	JSONGrammar / FSMCompiler
-6. FSMとVocabularyからState-Token Indexを構築	StateTokenIndex
-7. LLMで関数を選択し、該当する制約のもと引数を生成	FunctionCallingService / ConstrainedDecoder
-8. OutputValidatorで出力形式が求めるものかどうかを確認
-9. Outputにて出力
+3. SDKを初期化し、vocabファイルを読み込む
+4. 関数名用の FSM と、関数ごとの引数用 FSM を構築し、状態ごとの許可トークン索引を作る
 
-7. において、logitsで不必要なものを-intfにして繰り返し出力させる
+[生成のループごと]
+5. 関数名を制約に従って生成
+6. 関数定義から、選ばれた関数名に必要な引数を取得、適切なFSMを取得
+7. 引数の JSON を制約付きで生成し、受理状態に達したら終了
+8. 出力形式が正しいかを検証し、エラーがあればエラー処理の実施
 
 
 手順	処理	担当
 1	関数定義とプロンプトを取得・検証	InputLoader
-2	関数ごとのJSON Grammar、Regex、FSMを構築	JSONGrammar / FSMCompiler
-3	FSMとVocabularyからState-Token Indexを構築	StateTokenIndex
-4	LLMで関数を選択し、該当する制約のもと引数を生成	FunctionCallingService / ConstrainedDecoder
+2   関数名、引数の型ごとのFSMを構築     FSMBuilder
+3   許可トークン索引に従って関数名の出力を制限 ConstarinedDecoder
+4   選択された関数に従って必要な引数に対するFSMを使って制限をかけ出力
 5	JSONを検証し、ファイルに出力	OutputValidator / OutputWriter
 
 ##　詳細設計

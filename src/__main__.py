@@ -7,6 +7,7 @@ from llm_sdk import Small_LLM_Model
 # from src.FunctionCalling import FunctionCallingService
 # from src.ConstrainedDecoding import ConstrainedDecoding
 from src.BuildJsonGrammer import JSONtoRegex
+from src.TrieTree import build_function_trie
 
 INPUT_DIR = "data/input"
 OUTPUT_DIR = "data/output"
@@ -37,11 +38,15 @@ def main():
 
     function_definitions = load_function_definitions(functions_path)
     prompts = load_prompts(prompt_path)
+    model = Small_LLM_Model()
+    function_trie = build_function_trie(function_definitions)
 
-    Builder = JSONtoRegex()
-    print(Builder.build(function_definitions[0]))
+    input_ids = model.encode(f"extract function name from {prompts} using function_definitions {function_definitions}" )
+    input_ids_list = input_ids[0].tolist()
 
-    # model = Small_LLM_Model()
+    for _ in range(len(input_ids_list)):
+        logits = model.get_logits_from_input_ids(input_ids_list)
+        print(logits)
     # llm = LLMClient(model)
     # decoder = ConstrainedDecoding(llm, function_definitions)
     # service = FunctionCallingService(function_definitions, decoder)
