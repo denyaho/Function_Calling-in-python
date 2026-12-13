@@ -1,5 +1,5 @@
 import json
-from src.models import FunctionDefinition, ParamDefinition, ReturnDefinition
+from src.models import FunctionDefinition, ParamDefinition, ReturnDefinition, PromptDefinition
 from pydantic import ValidationError
 
 def load_prompts(filename: str):
@@ -9,7 +9,7 @@ def load_prompts(filename: str):
         prompts = []
         for item in data:
             prompts.append(
-                ParamDefinition(type = item["parameters"]["type"])
+                PromptDefinition(prompt=item["prompt"])
             )
     except FileNotFoundError:
         print(f"File {filename} not found.")

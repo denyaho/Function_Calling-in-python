@@ -13,6 +13,9 @@ class FunctionDefinition(BaseModel):
     parameters: dict[str, ParamDefinition]
     returns: ReturnDefinition
 
+class PromptDefinition(BaseModel):
+    prompt: str
+
 class FunctionCall(BaseModel):
     prompt: str
 
