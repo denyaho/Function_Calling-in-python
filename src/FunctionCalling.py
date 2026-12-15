@@ -5,6 +5,39 @@ from src.decoding.constraints import FSMConstraints
 from src.decoding.FSM import StringFSM, IntegerFSM, NumberFSM
 import json
 
+
+ARGUMENT_EXAMPLES = [
+      {
+          "name": "fn_book_room",
+          "description": "Book a room for a guest.",
+          "parameters": {"guest": "string", "nights": "integer"},
+          "request": "Book 3 nights for peter",
+          "arguments": {"guest": "peter", "nights": 3},
+      },
+      {
+          "name": "fn_move_marker",
+          "description": "Move a marker by an offset.",
+          "parameters": {"label": "string", "offset": "number"},
+          "request": "Move the marker 'Start here' by -12",
+          "arguments": {"label": "Start here", "offset": -12},
+      },
+      {
+          "name": "fn_split_join",
+          "description": "Split a text at a regex pattern and join the parts.",
+          "parameters": {"text": "string", "regex": "string", "joiner": "string"},
+          "request": "Split 'x1y22z' at the numbers and join the parts with a plus sign",
+          "arguments": {"text": "x1y22z", "regex": "[0-9]+", "joiner": "+"},
+      },
+      {
+          "name": "fn_mask_text",
+          "description": "Replace characters matching a regex pattern with a mask.",
+          "parameters": {"text": "string", "regex": "string", "mask": "string"},
+          "request": "Mask the letters x, y and z in 'Lazy fox' with percent signs",
+          "arguments": {"text": "Lazy fox", "regex": "[xyz]", "mask": "%"},
+      },
+]
+
+
 class FunctionCallingService:
 
     def __init__(self, function_definitions: List, llm, decoder, output_writer, vocab_path):
@@ -24,19 +57,68 @@ class FunctionCallingService:
                f"Prompt: {prompt} \n" \
                f"Function name: \""
         return full_prompt
+    def _build_definition_json(self, name: str, description: str, parameters: dict[str, str]):
+            return json.dumps({"name": name, "description": description,
+                          "parameters": {k: {"type": v} for k, v in parameters.items()}})
 
     def _build_arguments_prompt(self, function_name: str, prompt, parameter_type):
-        full_prompt = f"Your task is to provide the arguments for the function '{function_name}' in JSON format.\n"
-        if "string" in parameter_type.values():
-            full_prompt += (
-                "Copy string values supplied in the request exactly. Preserve uppercase and lowercase letters, "
-                "including in names. Do not capitalize lowercase names. "
-                "For example, if the request says 'Greet alice', the name is 'alice'.\n"
-            )
-        full_prompt += f"Prompt: {prompt} \n" \
-                       f"Argument: "
-        return full_prompt
+        definition = self._get_function_definition(function_name)
+        parts = ["Extract the function arguments from the user request as JSON.\n\n"]
         
+        for example in ARGUMENT_EXAMPLES:
+            example_json = self._build_definition_json(example["name"], example["description"], example["parameters"])
+            parts.append(
+                f"Function definition:\n{example_json}\n"
+                f"User request:\n{example['request']}\n"
+                f"Arguments: {json.dumps(example['arguments'])}\n\n"
+                )
+        target_json = self._build_definition_json(definition.name, definition.description, parameter_type)
+        parts.append(
+            f"Function definition:\n{target_json}\n"
+            f"User request:\n{prompt}\n"
+            f"Arguments: "
+        )
+        return "".join(parts)
+        definition = self._get_function_definition(function_name)
+        definition_json = json.dumps({"name": definition.name, "description": definition.description,
+                      "parameters": {k: {"type": v.type} for k, v in definition.parameters.items()}})
+        
+        full_prompt = (
+        "You are a function argument extraction assistant.\n"
+        "Extract arguments from the user request "
+        "using the provided function definition.\n\n"
+
+        "Rules:\n"
+        "- Follow the parameter names and data types.\n"
+        "- Use parameter descriptions to determine their meaning.\n"
+        "- Preserve explicitly provided string values exactly.\n"
+        "- Preserve case, spelling, punctuation and whitespace "
+        "within literal string values.\n"
+        "- Do not invent missing information.\n"
+        "- Do not include explanations.\n"
+        "- Return only JSON arguments.\n\n"
+
+        f"Function definition:\n{definition_json}\n\n"
+        f"User request:\n{prompt}\n\n"
+        "Arguments: "
+        )
+        return full_prompt
+        # full_prompt = f"Your task is to provide the arguments for the function '{function_name}' in JSON format.\n"
+        # if "string" in parameter_type.values():
+        #     full_prompt += (
+        #         "Copy string values supplied in the request exactly. Preserve uppercase and lowercase letters, "
+        #         "including in names. Do not capitalize lowercase names. "
+        #         "For example, if the request says 'Greet alice', the name is 'alice'.\n"
+        #     )
+        # full_prompt += f"Prompt: {prompt} \n" \
+        #                f"Argument: "
+
+    
+    def _get_function_definition(self, function_name: str):
+        for func in self.function_definitions:
+            if func.name == function_name:
+                return func
+        return None
 
     def call(self, prompt: str):
         function_prompt = self._build_function_prompt(prompt)
@@ -61,9 +143,7 @@ class FunctionCallingService:
         for i, (param, param_type) in enumerate(parameter_type.items()):
             if i > 0:
                 arguments_prompt += ", "
-            arguments_prompt += f"\"{param}\": "
-            if param_type == "string":
-                arguments_prompt += "\""
+            arguments_prompt += f"\"{param}\":"
             constraint = self._choose_constraint(param_type, self._get_token_to_string(self.vocab_path))
             try:
                 generated = self.decoder.generate(arguments_prompt, constraint)
@@ -73,8 +153,9 @@ class FunctionCallingService:
             print(f"Generated argument for parameter '{param}': {self.decoder.model.decode(generated)}")
             if param_type == "string":
                 text = self.decoder.model.decode(generated)
-                value, end = json.JSONDecoder().raw_decode('"' + text)
-                arguments_prompt += text[:end - 1]
+                start = text.index('"')
+                value, end = json.JSONDecoder().raw_decode(text, start)
+                arguments_prompt += text[:end]
             else:
                 raw = self.decoder.model.decode(generated[:-1])
                 value = float(raw)
@@ -91,7 +172,7 @@ class FunctionCallingService:
 
     def _choose_constraint(self, parameter_type, token_to_string):
         if parameter_type == "string":
-            return FSMConstraints(StringFSM(), token_to_string, "string")
+            return FSMConstraints(StringFSM(), token_to_string, "start")
         elif parameter_type == "integer":
             return FSMConstraints(IntegerFSM(), token_to_string, "start")
         elif parameter_type == "number":
@@ -155,4 +236,11 @@ class FunctionCallingService:
             "prompt": prompt,
             "name": function_name,
             "parameters": self.function_definitions[function_name]
+        }
+
+    def _example_function_definitions(self):
+        return {
+            {
+                "name": ""
+            }
         }
