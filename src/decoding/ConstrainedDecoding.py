@@ -1,11 +1,11 @@
 import numpy as np
-
+from typing import List
 
 class ConstrainedDecoder:
-    def __init__(self, model):
+    def __init__(self, model: object):
         self.model = model
 
-    def generate(self, prompt, constraint):
+    def generate(self, prompt: str, constraint: object) -> list:
         input_ids = self.model.encode(prompt)[0].tolist()
 
         generated = []
@@ -27,8 +27,7 @@ class ConstrainedDecoder:
         return ValueError("Failed to generate within constraints")
 
 
-    def _masks_logits(self, logits, allowed):
-        import numpy as np
+    def _masks_logits(self, logits: np.ndarray, allowed: List[int]):
         masked = np.full_like(logits, -np.inf)
         for token_id in allowed:
             masked[token_id] = logits[token_id]

@@ -158,9 +158,13 @@ class FunctionCallingService:
                 arguments_prompt += text[:end]
             else:
                 raw = self.decoder.model.decode(generated[:-1])
+                
                 value = float(raw)
                 arguments_prompt += raw
             arguments[param] = value
+        return (function_name, arguments)
+
+
     def _get_parameter_types_of_function(self, function_name: str):
         for func in self.function_definitions:
             if func.name == function_name:

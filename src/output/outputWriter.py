@@ -1,22 +1,19 @@
+import json
+
 class OutputWriter:
 
-    def __init__(self):
-        pass
+    def __init__(self, output_path: str):
+        self.output_path = output_path
+        self.output = []
 
-    def build_output_json(self, function_name, prompt: str, function_definitions):
-        output = {
+    def add_output(self, function, prompt, arguments):
+        self.output.append({
             "prompt": prompt,
-            "name": function_name,
-            "parameters": self._get_function_parameters(function_name, function_definitions),
-        }
-        return output
+            "name": function,
+            "parameters": arguments
+        })
+    
 
-    def _get_function_parameters(self, function_name, function_definitions):
-        param_type = {}
-        for function in function_definitions:
-            if function.name == function_name:
-                parameter = function.parameters
-                for param, value in parameter.items():
-                    param_type[param] = value.type
-                return param_type
-        return None
+    def output_to_file(self):
+        with self.output_path.open("w", encoding="utf-8") as f:
+            json.dump(self.output, f, indent=2, allow_nan=False)
