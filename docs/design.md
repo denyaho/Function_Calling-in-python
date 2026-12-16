@@ -64,8 +64,7 @@
 4. ConstrainedDecoding: 制限つきDecodeを行う。
 5. JSONFormat: JSONフォーマットに準拠しているか確認
 6. LLMクラス: LLMの処理を担当
-7. Outputvalidator: 生成完了後、関数名・引数・型が定義に適合しているか検証する
-8. Output: 検証済みの結果をJSONファイルに保存する
+7. OutputWriter: 結果をファイルに出力
 
 
 ## 処理シーケンス
@@ -94,14 +93,24 @@
 
 ##　詳細設計
 クラス:FunctionCalling
- calling: LLMに対し、関数定義を渡し出力を得る
- 
+ call: LLMに対し、関数定義を渡し出力を得る
+
+クラス: Constraint
+ FSM, TrieTreeに対して以下の共通の処理を実装する
+
+ allowed_token_ids: 
+ 　TrieTreeに関しては、事前に関数名をencodeしてツリー構造で管理しているので、有効なトークンを取得
+   FSMに関しては、tokenと文字の対応表を渡して、有効なtokenを取得
+ advance:
+  入力として受け取ったtokenIDを使ってFSM, TrieTreeの制限に沿うかをチェック
+  is_finished:
+   正常に終わったかを確認
 クラス:ConstrainedDecoding(state, input, transitions, start,accept)
- step(state, char): 1文字受け取って状態を進める
- walk(state, text): 複数文字を含むトークン全体を試す
- allowed(state, vocab): 許可できるトークンIDを集める
- generate: 候補として正しくないものを-intfにし、選んだトークンで状態を更新
- advance(state, input): 現在のstateからinputを入力して遷移可能か確認する
+ generate: FSM/TrieTreeを使って、有効なtokenをgeneratedというリストに格納
+ 　有効なもの以外は-intfにし、その中でlogitsが最大のものを格納する。
+ これを用いて、現在どこまで出力したかを管理
+
+
 
 build_index -> BFDの形式で、現在の状態stateと次に移動できる候補をindexにまとめる
 
@@ -119,6 +128,5 @@ prompt、name、parametersなどの出力構造はコード側で管理する。
 この設計により、構造が決定している部分の生成負荷を抑え、文法構築の重複を避ける。
 
 
-## 未決定、疑問
 
 
